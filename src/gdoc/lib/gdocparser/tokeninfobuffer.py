@@ -15,6 +15,7 @@ TOKEN_TYPE: dict[str, tuple[str, list[str]]] = {
     "class_param": ("parameter", []),
     "class_alias": ("parameter", []),
     "class_brief": ("number", []),
+    "class_comment": ("comment", []),
     "quoted": ("string", []),
     "value": ("number", []),
     "prop_known_type": ("method", []),
