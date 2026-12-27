@@ -10,7 +10,7 @@ from typing import Optional
 
 import pytest
 
-from gdoc.lib.gdoc import TextString
+from gdoc.lib.gdoc import DataPos, Pos, String, TextString
 from gdoc.lib.gdoc.blocktag import BlockTag
 from gdoc.lib.gdoc.inlinetag import InlineTag
 from gdoc.lib.gdocparser.textblock.lineparser import parse_Line
@@ -20,6 +20,7 @@ from gdoc.lib.gdocparser.textblock.tagparamparser import (
     _get_blocktag_params,
     _get_inlinetag_params,
 )
+from gdoc.lib.gdocparser.tokeninfobuffer import TokenInfoBuffer
 from gdoc.util import ErrorReport
 
 
@@ -33,6 +34,7 @@ class Spec__get_blocktag_params:
         preceding_text: TextString | None,
         following_text: TextString | None,
         following_lines: list[TextString],
+        tokeninfo: TokenInfoBuffer | None = None,
     ) -> tuple[dict[str, TextString | list[TextString] | None], list[TextString]]:
     ```
     """
@@ -977,6 +979,37 @@ class Spec_parse_TagParameter:
             assert len(result_params) == len(exp_itag_params)
             for i, exp_param in enumerate(exp_itag_params):
                 _asert_parameter(result_params[i], exp_param)
+
+    @pytest.mark.parametrize(
+        "header, expected",
+        [
+            ("[@] name : comment string", [(":", 13, 14), ("comment string", 15, 29)]),
+            ("[@] : a:b  ", [(":", 8, 9), ("a:b", 10, 13)]),
+            ("[@] name:", [(":", 12, 13)]),
+            ("[@] name", []),
+        ],
+    )
+    def spec_header_comment_tokens(self, header, expected):
+        # The header text starts after "## " in the source.
+        pos = DataPos("test.md", Pos(1, 4), Pos(1, 4 + len(header)))
+        lines = [
+            TextString([String(header, dpos=pos)]),
+            TextString([String("Body: text")]),
+        ]
+        parsed = [parse_Line(line, ErrorReport()).unwrap() for line in lines]
+        tokens = TokenInfoBuffer()
+
+        TagParameterParser(tokens).parse(parsed, ErrorReport()).unwrap()
+
+        comments = [
+            (token.get_str(), token.get_data_pos())
+            for token, info in tokens.get_all().items()
+            if info["type"] == ("comment", [])
+        ]
+        assert comments == [
+            (text, DataPos("test.md", Pos(1, start), Pos(1, stop)))
+            for text, start, stop in expected
+        ]
 
 
 def _asert_parameter(actual, expected):

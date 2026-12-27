@@ -128,6 +128,7 @@ class TagParameterParser:
                         preceding_text,
                         following_text,
                         following_lines,
+                        self.tokeninfo,
                     )
                     if self.tokeninfo:
                         self.tokeninfo.add_blocktag(target_tag, tag_param)
@@ -190,6 +191,7 @@ def _get_blocktag_params(
     preceding_text: TextString | None,
     following_text: TextString | None,
     following_lines: list[TextString],
+    tokeninfo: TokenInfoBuffer | None = None,
 ) -> tuple[dict[str, TextString | list[TextString] | None], list[TextString]]:
     """
     _summary_
@@ -197,18 +199,23 @@ def _get_blocktag_params(
     tag_params: dict[str, TextString | list[TextString] | None] = {}
 
     #
-    # Set "name"
+    # Set "name" and "brief"
     #
     tag_params["name"] = None
     if type(following_text) is TextString:
-        parts: list[TextString] = following_text.split(":", 1)
+        parts: list[TextString] = following_text.split(":", 1, retsep=True)
         name: TextString = parts[0].strip()
         if len(name) > 0:
             tag_params["name"] = name
 
-        if len(parts) > 1:
-            brief: TextString = parts[1].strip()
+        if len(parts) == 3:
+            brief: TextString = parts[2].strip()
             tag_params["brief"] = brief if len(brief) > 0 else None
+
+            if tokeninfo is not None:
+                tokeninfo.set_type(parts[1], "class_comment")
+                if brief:
+                    tokeninfo.set_type(brief, "class_comment")
 
     #
     # Set "text"
